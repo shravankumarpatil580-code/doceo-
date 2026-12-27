@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2c1b66"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Doceo</title>
+<meta name="claude:search" content="A personal study app for Karnataka competitive exams such as KAS, PSI, FDA and SDA. Practise mock quizzes, add your own questions, tick off syllabus topics, run a study timer and keep notes and video links.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;800&family=Mukta:wght@400;600&display=swap">
+<style>
+/* phone-first: header, one view at a time, bottom tabs */
+:root{--bg:#f2f5f4;--card:#fff;--fg:#13272b;--mute:#54696d;--line:#d3dedc;--acc:#0d6b6e;--on:#fff;--gold:#f2b632;--good:#1d7a43;--bad:#b3332b;
+--head:"Baloo Tamma 2",system-ui,sans-serif;--body:Mukta,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d181b;--card:#152428;--fg:#e6f0ee;--mute:#9bb1b3;--line:#294046;--acc:#4cc2bd;--on:#062023;--gold:#f2b632;--good:#62d08e;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d181b;--card:#152428;--fg:#e6f0ee;--mute:#9bb1b3;--line:#294046;--acc:#4cc2bd;--on:#062023;--gold:#f2b632;--good:#62d08e;--bad:#ff8a80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
+main{max-width:640px;margin:0 auto;padding-block:16px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.25}h1{font-size:2rem;color:var(--acc)}h2{font-size:1.35rem;margin:8px 0 12px}h3{font-size:1.05rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;min-width:0;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.grow{flex:1;min-width:0}
+.mute{color:var(--mute);font-size:.9rem}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;box-sizing:border-box}
+input,select,textarea{max-width:100%}textarea,.full{width:100%}
+button{cursor:pointer;font-weight:600}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}
+.right{border:2px solid var(--good);color:var(--good)}.wrong{border:2px solid var(--bad);color:var(--bad)}
+progress{width:100%;height:10px;accent-color:var(--acc)}
+.big{font:800 2rem var(--head);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.stats .card{margin:0;text-align:center}
+label.tick{display:flex;gap:10px;padding:5px 0}a{color:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+nav button{flex:1;max-width:128px;border:0;padding:8px 2px;font-size:.9rem}nav button[aria-current="page"]{background:var(--acc);color:var(--on)}
+</style>
+<main id="app"></main>
+<nav id="nav" aria-label="Sections"></nav>
+<script>
+const SUB={
+"Karnataka":["Ancient dynasties","Vijayanagara and Mysore","Unification movement","Rivers and dams","Kannada literature","State schemes"],
+"History":["Indus Valley and Vedic age","Mauryas and Guptas","Delhi Sultanate and Mughals","Revolt of 1857","Freedom movement"],
+"Polity":["Preamble","Fundamental Rights and Duties","Parliament","Judiciary","Panchayat Raj","Constitutional bodies"],
+"Geography":["Solar system and Earth","Climate and monsoon","Indian rivers","Soils and agriculture","Minerals and industries"],
+"Economy":["National income","Banking and RBI","Budget and taxes","Planning and NITI Aayog"],
+"Science":["Physics basics","Chemistry basics","Human body and health","Environment"],
+"Mental ability":["Percentage and ratio","Time, speed and work","Series and coding","Data interpretation"]};
+// each row: subject, question, correct answer, three wrong answers
+const Q=[
+["Karnataka","Who founded the Kadamba dynasty?","Mayurasharma","Pulakeshi II","Dantidurga","Vishnuvardhana"],
+["Karnataka","Vijayanagara's capital Hampi stands on which river?","Tungabhadra","Kaveri","Bhima","Sharavathi"],
+["Karnataka","In which year was Mysore State renamed Karnataka?","1973","1956","1950","1969"],
+["Karnataka","Jog Falls is formed by which river?","Sharavathi","Kali","Netravati","Kaveri"],
+["Karnataka","Which is the highest peak in Karnataka?","Mullayanagiri","Kudremukh","Brahmagiri","Pushpagiri"],
+["Karnataka","Alamatti Dam is built across which river?","Krishna","Kaveri","Tungabhadra","Malaprabha"],
+["History","The Battle of Plassey was fought in","1757","1764","1857","1761"],
+["History","Who was the first Mauryan emperor?","Chandragupta Maurya","Ashoka","Bindusara","Samudragupta"],
+["History","The Quit India Movement began in","1942","1930","1920","1946"],
+["History","Who founded the Mughal empire in India?","Babur","Akbar","Humayun","Sher Shah Suri"],
+["Polity","Which Article abolishes untouchability?","Article 17","Article 14","Article 21","Article 32"],
+["Polity","The right to constitutional remedies is in","Article 32","Article 19","Article 44","Article 370"],
+["Polity","Which amendment gave constitutional status to Panchayats?","73rd","42nd","44th","86th"],
+["Polity","The Finance Commission is set up under","Article 280","Article 324","Article 315","Article 148"],
+["Geography","Which planet is called the Red Planet?","Mars","Venus","Jupiter","Mercury"],
+["Geography","The Tropic of Cancer passes through how many Indian states?","8","6","7","9"],
+["Geography","Black soil is best known for growing","Cotton","Tea","Jute","Coffee"],
+["Economy","The Reserve Bank of India began working in","1935","1947","1949","1921"],
+["Economy","GST came into force in India on","1 July 2017","1 April 2016","1 January 2015","8 November 2016"],
+["Economy","NITI Aayog replaced the","Planning Commission","Finance Commission","Election Commission","Law Commission"],
+["Science","Lack of which vitamin causes scurvy?","Vitamin C","Vitamin A","Vitamin D","Vitamin K"],
+["Science","What is the SI unit of force?","Newton","Joule","Watt","Pascal"],
+["Science","The pH of pure water at 25°C is","7","0","1","14"],
+["Mental ability","What is 15% of 240?","36","24","30","45"],
+["Mental ability","Next number: 2, 6, 12, 20, 30, ?","42","40","36","44"],
+["Mental ability","A train runs 180 km in 3 hours. Its speed in m/s is about","16.67","60","18","50"],
+["Mental ability","A does a job in 10 days, B in 15. Together they take","6 days","5 days","12.5 days","8 days"]];
+const KEY="guri-v1";
+let S={name:"",exam:"",done:{},mins:{},days:{},tests:[],mine:[],notes:[],links:[],exams:[]};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+let saved=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){saved=false}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const dkey=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const mark=()=>{S.days[dkey()]=1;save()};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function streak(){let d=new Date(),n=0;if(!S.days[dkey(d)])d.setDate(d.getDate()-1);while(S.days[dkey(d)]){n++;d.setDate(d.getDate()-1)}return n}
+const all=()=>Q.concat(S.mine);
+if(S.exam){S.exams.push({n:"My exam",d:S.exam});S.exam="";save()}
+let tab="Home",quiz=null,timer={left:1500,end:0},files=[],fmsg="";
+S.topics=S.topics||{};
+for(const k in S.topics)if(SUB[k])SUB[k].push(...S.topics[k]);
+const KINDS=["Notes","PDFs","Images","Videos"];
+let sel={sub:"General",topic:"",kind:0};
+// anything saved before subjects existed counts as General
+const here=x=>(x.sub||"General")===sel.sub&&(!sel.topic||x.topic===sel.topic);
+const tag=()=>({sub:sel.sub,topic:sel.topic});
+const label=x=>x.topic?`<p class="mute">${esc(x.topic)}</p>`:"";
+const nextExam=()=>S.exams.filter(x=>x.d>=dkey()).sort((a,b)=>a.d<b.d?-1:1)[0];
+// photos and videos are too big for localStorage, so they live in IndexedDB
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open("doceo",1);r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function store(mode,fn){const db=await idb();return new Promise((ok,no)=>{const t=db.transaction("files",mode),r=fn(t.objectStore("files"));t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}})}
+async function loadFiles(){const rows=await store("readonly",s=>s.getAll());files.forEach(f=>URL.revokeObjectURL(f.url));files=rows.map(f=>({...f,url:URL.createObjectURL(f.blob)}))}
+async function addFiles(kind,list){fmsg="";const at=tag();try{for(const f of list)await store("readwrite",s=>s.add({kind,name:f.name,blob:f,...at}));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();mark()}catch(e){fmsg="Could not save the file. Your phone storage may be full, or the file is too large."}try{await loadFiles()}catch(e){}draw()}
+const gallery=kind=>files.filter(f=>f.kind===kind&&here(f)).map(f=>`<div class="card">${kind==="pdf"?`<div class="row"><a href="${f.url}" target="_blank">Open PDF</a><a href="${f.url}" download="${esc(f.name)}">Download</a></div>`:kind==="img"?`<a href="${f.url}" target="_blank"><img src="${f.url}" alt="${esc(f.name)}"></a>`:`<video src="${f.url}" controls playsinline preload="metadata" style="width:100%"></video>`}<div class="row"><span class="grow mute">${esc(f.name)}${f.topic?", "+esc(f.topic):""}</span><button data-a="delf" data-n="${f.id}">Delete</button></div></div>`).join("");
+const upload=(kind,title,type)=>`<div class="card"><h3>${title}</h3><input type="file" class="full" data-up="${kind}" accept="${type}" multiple aria-label="${title}"><p class="mute">${fmsg||"Saved on this device only. Keep your own copy too."}</p></div>`;
+
+const V={
+Home(){
+ const total=Object.values(SUB).flat().length,done=Object.values(S.done).filter(Boolean).length;
+ const ex=nextExam(),left=ex?Math.round((new Date(ex.d+"T00:00")-new Date(dkey()+"T00:00"))/864e5):null;
+ const m=Math.floor(timer.left/60),s=String(timer.left%60).padStart(2,"0");
+ return `<h1>Doceo</h1><p>Namaskara${S.name?" "+esc(S.name):""}! One small step today.</p>
+ <div class="stats"><div class="card"><div class="big">${streak()}</div>day streak</div><div class="card"><div class="big">${S.mins[dkey()]||0}</div>minutes today</div><div class="card"><div class="big">${left!==null?left:"–"}</div>days to ${ex?esc(ex.n):"exam"}</div></div>
+ <div class="card"><h3>Focus timer</h3><div class="big" id="clock">${m}:${s}</div><div class="row"><button class="pri" data-a="timer">${timer.end?"Pause":"Start 25 minutes"}</button><button data-a="treset">Reset</button></div></div>
+ <div class="card"><h3>Syllabus covered: ${done} of ${total}</h3><progress max="${total}" value="${done}"></progress></div>
+ <div class="card"><h3>Mentor's daily plan</h3><p>1. Two focus rounds on one weak topic.<br>2. One 10-question test.<br>3. Write 3 lines of notes in Library from memory.</p></div>
+ <div class="card"><h3>About you</h3><div class="row"><input id="name" class="grow" placeholder="Your name" value="${esc(S.name)}" aria-label="Your name"><button data-a="me">Save</button></div></div>
+ <p class="mute">${saved?"Your progress is saved in this browser only. Clearing browser data removes it.":"This browser is not allowing saving, so progress will be lost when you close the page."}</p>`},
+Syllabus(){return "<h2>Syllabus</h2><p class='mute'>A starter list. Check it against your official exam notification.</p>"+Object.entries(SUB).map(([k,t])=>`<div class="card"><h3>${k} (${t.filter(x=>S.done[k+x]).length}/${t.length})</h3>${t.map(x=>`<label class="tick"><input type="checkbox" data-t="${esc(k+x)}" ${S.done[k+x]?"checked":""}>${x}</label>`).join("")}</div>`).join("")},
+Test(){
+ if(quiz&&!quiz.over){const q=quiz.list[quiz.i],p=quiz.picks[quiz.i],show=!quiz.end&&p!==undefined;
+  return `<p class="mute">Question ${quiz.i+1} of ${quiz.list.length}, ${esc(q.sub)}${quiz.end?` · Time left <b id="qclock">${clock()}</b>`:""}</p><div class="card"><h3>${esc(q.text)}</h3>${q.opts.map((o,n)=>`<button class="opt ${show?(o===q.ans?"right":n===p?"wrong":""):n===p?"pri":""}" data-a="pick" data-n="${n}">${show?(o===q.ans?"✓ ":n===p?"✗ ":""):""}${esc(o)}</button>`).join("")}</div><div class="row">${quiz.i?'<button data-a="prev">Back</button>':""}<button class="pri" data-a="next">${quiz.i===quiz.list.length-1?"Submit":"Next"}</button><button data-a="quit">Cancel test</button></div>`}
+ const res=quiz?`<div class="card"><h3>Score: ${quiz.score} of ${quiz.list.length}</h3><p>${quiz.right} correct, ${quiz.wrong} wrong, ${quiz.list.length-quiz.right-quiz.wrong} skipped.</p></div>${quiz.list.map((q,i)=>quiz.picks[i]!==undefined&&q.opts[quiz.picks[i]]===q.ans?"":`<div class="card">${esc(q.text)}<br><b>Answer: ${esc(q.ans)}</b></div>`).join("")}`:"";
+ return `<h2>Mock test</h2>${res}<div class="card"><label>Subject <select id="sub" class="full"><option>All subjects</option>${Object.keys(SUB).map(k=>`<option>${k}</option>`).join("")}</select></label><div class="row"><label>Questions <select id="num"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><label>Time <select id="time"><option value="0">Practice, no limit</option>${[10,30,60,90,120].map(m=>`<option value="${m}">${m} min exam</option>`).join("")}</select></label></div><p class="mute">${all().length} questions available. Add your own for longer tests.</p><label class="tick"><input type="checkbox" id="neg">Negative marking (−0.25 per wrong answer)</label><button class="pri full" data-a="start">Start test</button></div>
+ <div class="card"><h3>Add your own question</h3><select id="qs" class="full" aria-label="Subject">${Object.keys(SUB).map(k=>`<option>${k}</option>`).join("")}</select>${["Question","Correct answer","Wrong answer 1","Wrong answer 2","Wrong answer 3"].map((p,i)=>`<input class="full" id="q${i}" placeholder="${p}" aria-label="${p}" style="margin-top:8px">`).join("")}<p class="mute" id="msg">${S.mine.length} of your own questions added.</p><button data-a="addq">Add question</button></div>
+ <div class="card"><h3>My exams</h3>${S.exams.map((x,i)=>`<div class="row"><span class="grow">${esc(x.n)}, ${esc(x.d)}</span><button data-a="dele" data-n="${i}">Delete</button></div>`).join("")}<input id="en" class="full" placeholder="Exam name" aria-label="Exam name" style="margin:8px 0"><div class="row"><input type="date" id="ed" aria-label="Exam date"><button data-a="adde">Add exam</button></div></div>
+ ${S.tests.length?`<div class="card"><h3>Recent scores</h3>${S.tests.slice(-5).reverse().map(t=>`<div>${esc(t.d)}: ${t.s} / ${t.n}</div>`).join("")}</div>`:""}`},
+Library(){
+ const k=sel.kind,opt=(v,cur,text)=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(text||v)}</option>`;
+ const picker=`<h2>Library</h2><div class="card"><label>Subject<select class="full" data-sel="sub">${["General",...Object.keys(SUB)].map(s=>opt(s,sel.sub)).join("")}</select></label>${SUB[sel.sub]?`<label>Topic<select class="full" data-sel="topic">${opt("",sel.topic,"All topics")}${SUB[sel.sub].map(t=>opt(t,sel.topic)).join("")}</select></label><div class="row" style="margin-top:8px"><input id="tn" class="grow" placeholder="New topic name" aria-label="New topic name"><button data-a="addt">Add topic</button></div>`:""}</div><div class="row" style="margin-bottom:12px">${KINDS.map((n,i)=>`<button data-a="kind" data-n="${i}" ${i===k?'class="pri"':""}>${n}</button>`).join("")}</div>`;
+ const none=t=>`<p class="mute">No ${t} here yet.</p>`;
+ if(k===1)return picker+upload("pdf","Add PDF files","application/pdf,.pdf")+(gallery("pdf")||none("PDFs"));
+ if(k===2)return picker+upload("img","Add images","image/*")+(gallery("img")||none("images"));
+ if(k===3){const l=S.links.map((x,i)=>here(x)?`<div class="card">${label(x)}<div class="row"><a class="grow" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a><button data-a="dell" data-n="${i}">Delete</button></div></div>`:"").join("");
+  return picker+`<div class="card"><h3>Add a link</h3><input id="lt" class="full" placeholder="Name, e.g. Polity class 1" aria-label="Link name"><input id="lu" class="full" placeholder="https://…" aria-label="Link address" style="margin:8px 0"><button class="pri" data-a="addl">Save link</button><p class="mute" id="msg"></p></div>`+upload("vid","Add video files","video/*")+((l+gallery("vid"))||none("videos"))}
+ const notes=S.notes.map((n,i)=>here(n)?`<div class="card"><h3>${esc(n.t)}</h3>${label(n)}<p style="white-space:pre-wrap">${esc(n.b)}</p><button data-a="deln" data-n="${i}">Delete</button></div>`:"").join("");
+ return picker+`<div class="card"><input id="nt" class="full" placeholder="Title" aria-label="Note title"><textarea id="nb" rows="4" placeholder="Write it in your own words" aria-label="Note" style="margin-top:8px"></textarea><button class="pri" data-a="addn">Save note</button></div>`+(notes||none("notes"))}};
+
+function draw(){$("app").innerHTML=V[tab]();$("nav").innerHTML=Object.keys(V).map(k=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':""}>${k}</button>`).join("")}
+const val=id=>$(id).value.trim();
+const A={
+kind(n){sel.kind=n;fmsg=""},
+addt(){const t=val("tn");if(!t||SUB[sel.sub].includes(t))return false;(S.topics[sel.sub]=S.topics[sel.sub]||[]).push(t);SUB[sel.sub].push(t);sel.topic=t;save()},
+me(){S.name=val("name");save()},
+adde(){const n=val("en"),d=val("ed");if(!n||!d)return false;S.exams.push({n,d});save()},
+dele(n){S.exams.splice(n,1);save()},
+delf(n){store("readwrite",s=>s.delete(n)).then(loadFiles).then(draw);return false},
+timer(){if(timer.end)timer.end=0;else timer.end=Date.now()+timer.left*1000},
+treset(){timer={left:1500,end:0}},
+start(){const s=val("sub");const pool=shuffle(all().filter(q=>s==="All subjects"||q[0]===s)).slice(0,Number(val("num")));const m=Number(val("time"));
+ quiz={neg:$("neg").checked,i:0,picks:[],over:false,end:m?Date.now()+m*60000:0,list:pool.map(q=>({sub:q[0],text:q[1],ans:q[2],opts:shuffle(q.slice(2))}))}},
+pick(n){if(!quiz.end&&quiz.picks[quiz.i]!==undefined)return false;quiz.picks[quiz.i]=n},
+next(){if(quiz.i===quiz.list.length-1)finish();else quiz.i++},
+prev(){quiz.i--},
+quit(){quiz=null},
+addq(){const f=[0,1,2,3,4].map(i=>val("q"+i));if(f.some(x=>!x)||new Set(f.slice(1)).size<4){$("msg").textContent="Fill all five boxes with four different answers.";return false}S.mine.push([val("qs"),...f]);save()},
+addn(){const t=val("nt"),b=val("nb");if(!t&&!b)return false;S.notes.unshift({t:t||"Note",b,...tag()});mark()},
+deln(n){S.notes.splice(n,1);save()},
+addl(){const t=val("lt"),u=val("lu");if(!/^https?:\/\//i.test(u)){$("msg").textContent="Paste a full link starting with https://";return false}S.links.push({t:t||u,u,...tag()});save()},
+dell(n){S.links.splice(n,1);save()}};
+const clock=()=>{const s=Math.max(0,Math.round((quiz.end-Date.now())/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+function finish(){quiz.over=true;quiz.right=quiz.wrong=0;quiz.list.forEach((q,i)=>{const p=quiz.picks[i];if(p!==undefined)q.opts[p]===q.ans?quiz.right++:quiz.wrong++});quiz.score=Math.round((quiz.right-(quiz.neg?quiz.wrong*.25:0))*100)/100;S.tests.push({d:dkey(),s:quiz.score,n:quiz.list.length});mark()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;draw();scrollTo(0,0);return}
+ if(b.dataset.a&&A[b.dataset.a](Number(b.dataset.n))!==false)draw()});
+document.addEventListener("change",e=>{const w=e.target.dataset.sel;if(w){sel[w]=e.target.value;if(w==="sub")sel.topic="";fmsg="";draw();return}if(e.target.dataset.up){addFiles(e.target.dataset.up,[...e.target.files]);return}const t=e.target.dataset.t;if(t){S.done[t]=e.target.checked;mark();const y=scrollY;draw();scrollTo(0,y)}});
+setInterval(()=>{if(quiz&&quiz.end&&!quiz.over){if(Date.now()>=quiz.end){finish();if(tab==="Test")draw()}else if($("qclock"))$("qclock").textContent=clock()}if(!timer.end)return;timer.left=Math.max(0,Math.round((timer.end-Date.now())/1000));
+ if(!timer.left){S.mins[dkey()]=(S.mins[dkey()]||0)+25;mark();timer={left:1500,end:0};if(tab==="Home")draw();return}
+ if($("clock"))$("clock").textContent=Math.floor(timer.left/60)+":"+String(timer.left%60).padStart(2,"0")},500);
+draw();
+loadFiles().then(draw).catch(()=>{});
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body></html>
