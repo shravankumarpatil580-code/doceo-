@@ -93,6 +93,40 @@ let sel={sub:"General",topic:"",kind:0};
 const here=x=>(x.sub||"General")===sel.sub&&(!sel.topic||x.topic===sel.topic);
 const tag=()=>({sub:sel.sub,topic:sel.topic});
 const label=x=>x.topic?`<p class="mute">${esc(x.topic)}</p>`:"";
+S.sets=S.sets||[];
+let imsg="";
+function parseQ(text){
+ const out=[];let cur=null,field="",key=false;const keys={};
+ for(let line of text.split(/\r?\n/)){line=line.trim();if(!line)continue;let m;
+  if(/^answers?\s*(key|sheet)\b|^answers\s*:?$/i.test(line)){key=true;line=line.replace(/^answers?\s*(key|sheet)?\s*:?/i,"")}
+  if(key){for(const k of line.matchAll(/(\d{1,3})\s*[.):\-–]?\s*\(?([A-Da-d])\)?(?![A-Za-z])/g))keys[k[1]]=k[2].toUpperCase();continue}
+  if((m=line.match(/^(?:Q(?:uestion)?\.?\s*)?(\d{1,3})\s*[.)]\s*(.*)$/i))&&(!cur||(cur.o.length>=2&&+m[1]>cur.n))){cur={n:+m[1],t:m[2],o:[],a:"",x:""};out.push(cur);field="t";continue}
+  if(!cur)continue;
+  if(m=line.match(/^(?:correct\s+answer|correct\s+option|answer|ans)\s*[:.\-–]*\s*(?:option\s*)?\(?([A-Da-d])\)?(?![A-Za-z])[\s).:\-–]*(.*)$/i)){cur.a=m[1].toUpperCase();field="a";if(m[2]){const e=m[2].replace(/^(explanation|solution|reason)\s*[:\-–]\s*/i,"");if(e!==m[2]){cur.x=e;field="x"}}continue}
+  if(m=line.match(/^(?:explanation|solution|reason)\s*[:\-–]\s*(.*)$/i)){cur.x=m[1];field="x";continue}
+  if(field!=="x"&&field!=="a"&&/^\(?[A-Da-d][).]/.test(line)){for(const part of line.split(/\s+(?=\(?[B-Db-d]\)\s)/)){const o=part.match(/^\(?([A-Da-d])[).]\s*(.*)$/);if(o){cur.o["ABCD".indexOf(o[1].toUpperCase())]=o[2];field=o[1].toUpperCase()}}continue}
+  if(field==="t")cur.t+=" "+line;else if(field==="x")cur.x+=" "+line;else if("ABCD".includes(field)&&field)cur.o["ABCD".indexOf(field)]+=" "+line}
+ const good=[],bad=[];
+ for(const q of out){const a=q.a||keys[q.n];if(q.t&&a&&[0,1,2,3].every(i=>q.o[i]))good.push({t:q.t,o:q.o,a:"ABCD".indexOf(a),x:q.x});else bad.push(q.n)}
+ return{good,bad}}
+const script=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("load"))};document.head.appendChild(s)});
+async function pdfText(file){
+ const base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+ if(!window.pdfjsWorker)await script(base+"pdf.worker.min.js");
+ if(!window.pdfjsLib)await script(base+"pdf.min.js");
+ const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out="";
+ for(let n=1;n<=doc.numPages;n++){const c=await(await doc.getPage(n)).getTextContent(),rows=[];
+  for(const it of c.items){if(!it.str.trim())continue;const y=it.transform[5];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r)rows.push(r={y,i:[]});r.i.push(it)}
+  out+=rows.sort((a,b)=>b.y-a.y).map(r=>r.i.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ")).join("\n")+"\n"}
+ return out}
+function addSet(name,text){const{good,bad}=parseQ(text);
+ if(!good.length){imsg="No questions could be read. Check that the PDF has selectable text and follows the format above.";return false}
+ S.sets.push({n:name,q:good});save();
+ imsg=`Made a test with ${good.length} questions.`+(bad.length?` Left out question numbers ${bad.join(", ")} (an option or answer was not found).`:"")+(saved?"":" It could not be saved, so take it before closing the app.");return true}
+async function importPdf(file){if(!file)return;imsg="Reading the PDF…";draw();
+ try{addSet(file.name.replace(/\.pdf$/i,""),await pdfText(file))}catch(e){imsg="Could not read this PDF. Check your internet connection and that the file is not password protected."}draw()}
+const review=()=>quiz.list.map((q,i)=>{const p=quiz.picks[i],ok=p!==undefined&&q.opts[p]===q.ans;
+ return `<div class="card ${p===undefined?"":ok?"right":"wrong"}" style="color:var(--fg)"><b>${i+1}. ${p===undefined?"Skipped":ok?"✓ Correct":"✗ Wrong"}</b><p>${esc(q.text)}</p>${q.opts.map((o,n)=>`<div style="color:var(${o===q.ans?"--good":n===p?"--bad":"--fg"})">${"ABCD"[n]}. ${esc(o)}${n===p?" (your answer)":""}${o===q.ans?" (right answer)":""}</div>`).join("")}${q.exp?`<p><b>Explanation:</b> ${esc(q.exp)}</p>`:""}</div>`}).join("");
 const nextExam=()=>S.exams.filter(x=>x.d>=dkey()).sort((a,b)=>a.d<b.d?-1:1)[0];
 // photos and videos are too big for localStorage, so they live in IndexedDB
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open("doceo",1);r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -117,9 +151,10 @@ Home(){
 Syllabus(){return "<h2>Syllabus</h2><p class='mute'>A starter list. Check it against your official exam notification.</p>"+Object.entries(SUB).map(([k,t])=>`<div class="card"><h3>${k} (${t.filter(x=>S.done[k+x]).length}/${t.length})</h3>${t.map(x=>`<label class="tick"><input type="checkbox" data-t="${esc(k+x)}" ${S.done[k+x]?"checked":""}>${x}</label>`).join("")}</div>`).join("")},
 Test(){
  if(quiz&&!quiz.over){const q=quiz.list[quiz.i],p=quiz.picks[quiz.i],show=!quiz.end&&p!==undefined;
-  return `<p class="mute">Question ${quiz.i+1} of ${quiz.list.length}, ${esc(q.sub)}${quiz.end?` · Time left <b id="qclock">${clock()}</b>`:""}</p><div class="card"><h3>${esc(q.text)}</h3>${q.opts.map((o,n)=>`<button class="opt ${show?(o===q.ans?"right":n===p?"wrong":""):n===p?"pri":""}" data-a="pick" data-n="${n}">${show?(o===q.ans?"✓ ":n===p?"✗ ":""):""}${esc(o)}</button>`).join("")}</div><div class="row">${quiz.i?'<button data-a="prev">Back</button>':""}<button class="pri" data-a="next">${quiz.i===quiz.list.length-1?"Submit":"Next"}</button><button data-a="quit">Cancel test</button></div>`}
- const res=quiz?`<div class="card"><h3>Score: ${quiz.score} of ${quiz.list.length}</h3><p>${quiz.right} correct, ${quiz.wrong} wrong, ${quiz.list.length-quiz.right-quiz.wrong} skipped.</p></div>${quiz.list.map((q,i)=>quiz.picks[i]!==undefined&&q.opts[quiz.picks[i]]===q.ans?"":`<div class="card">${esc(q.text)}<br><b>Answer: ${esc(q.ans)}</b></div>`).join("")}`:"";
- return `<h2>Mock test</h2>${res}<div class="card"><label>Subject <select id="sub" class="full"><option>All subjects</option>${Object.keys(SUB).map(k=>`<option>${k}</option>`).join("")}</select></label><div class="row"><label>Questions <select id="num"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><label>Time <select id="time"><option value="0">Practice, no limit</option>${[10,30,60,90,120].map(m=>`<option value="${m}">${m} min exam</option>`).join("")}</select></label></div><p class="mute">${all().length} questions available. Add your own for longer tests.</p><label class="tick"><input type="checkbox" id="neg">Negative marking (−0.25 per wrong answer)</label><button class="pri full" data-a="start">Start test</button></div>
+  return `<p class="mute">Question ${quiz.i+1} of ${quiz.list.length}, ${esc(q.sub)}${quiz.end?` · Time left <b id="qclock">${clock()}</b>`:""}</p><div class="card"><h3>${esc(q.text)}</h3>${q.opts.map((o,n)=>`<button class="opt ${show?(o===q.ans?"right":n===p?"wrong":""):n===p?"pri":""}" data-a="pick" data-n="${n}">${show?(o===q.ans?"✓ ":n===p?"✗ ":""):""}${esc(o)}</button>`).join("")}</div><div class="row">${quiz.i?'<button data-a="prev">Back</button>':""}<button class="pri" data-a="next">${quiz.i===quiz.list.length-1?"Submit":"Next"}</button><button data-a="submit">${quiz.ask?"Tap again to submit":"Submit now"}</button><button data-a="quit">Cancel test</button></div>`}
+ const res=quiz?`<div class="card"><h3>Score: ${quiz.score} of ${quiz.list.length} (${Math.round(Math.max(0,quiz.score)/quiz.list.length*100)}%)</h3><p>${quiz.right} correct, ${quiz.wrong} wrong, ${quiz.list.length-quiz.right-quiz.wrong} skipped.</p></div>${review()}`:"";
+ const sets=`<div class="card"><h3>Mock test from your PDF</h3><p class="mute">Format for each question:<br>1. Question<br>A) … B) … C) … D) … (one per line)<br>Answer: B<br>Explanation: … (optional)</p><input type="file" id="pdfq" class="full" accept="application/pdf,.pdf" aria-label="Question PDF"><details><summary>Or paste the questions as text</summary><input id="pn" class="full" placeholder="Test name" aria-label="Test name" style="margin:8px 0"><textarea id="pt" rows="6" aria-label="Questions text"></textarea><button data-a="paste">Make test</button></details><p class="mute" role="status">${esc(imsg)}</p>${S.sets.length?`<label>Time <select id="stime" class="full"><option value="0">No time limit</option>${[30,60,90,120].map(m=>`<option value="${m}">${m} minutes</option>`).join("")}</select></label><label class="tick"><input type="checkbox" id="sneg">Negative marking (−0.25)</label>${S.sets.map((s,i)=>`<div class="row" style="margin-top:8px"><span class="grow">${esc(s.n)} (${s.q.length})</span><button class="pri" data-a="take" data-n="${i}">Start</button><button data-a="dels" data-n="${i}">Delete</button></div>`).join("")}`:""}</div>`;
+ return `<h2>Mock test</h2>${res}${sets}<div class="card"><label>Subject <select id="sub" class="full"><option>All subjects</option>${Object.keys(SUB).map(k=>`<option>${k}</option>`).join("")}</select></label><div class="row"><label>Questions <select id="num"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><label>Time <select id="time"><option value="0">Practice, no limit</option>${[10,30,60,90,120].map(m=>`<option value="${m}">${m} min exam</option>`).join("")}</select></label></div><p class="mute">${all().length} questions available. Add your own for longer tests.</p><label class="tick"><input type="checkbox" id="neg">Negative marking (−0.25 per wrong answer)</label><button class="pri full" data-a="start">Start test</button></div>
  <div class="card"><h3>Add your own question</h3><select id="qs" class="full" aria-label="Subject">${Object.keys(SUB).map(k=>`<option>${k}</option>`).join("")}</select>${["Question","Correct answer","Wrong answer 1","Wrong answer 2","Wrong answer 3"].map((p,i)=>`<input class="full" id="q${i}" placeholder="${p}" aria-label="${p}" style="margin-top:8px">`).join("")}<p class="mute" id="msg">${S.mine.length} of your own questions added.</p><button data-a="addq">Add question</button></div>
  <div class="card"><h3>My exams</h3>${S.exams.map((x,i)=>`<div class="row"><span class="grow">${esc(x.n)}, ${esc(x.d)}</span><button data-a="dele" data-n="${i}">Delete</button></div>`).join("")}<input id="en" class="full" placeholder="Exam name" aria-label="Exam name" style="margin:8px 0"><div class="row"><input type="date" id="ed" aria-label="Exam date"><button data-a="adde">Add exam</button></div></div>
  ${S.tests.length?`<div class="card"><h3>Recent scores</h3>${S.tests.slice(-5).reverse().map(t=>`<div>${esc(t.d)}: ${t.s} / ${t.n}</div>`).join("")}</div>`:""}`},
@@ -139,6 +174,10 @@ const val=id=>$(id).value.trim();
 const A={
 kind(n){sel.kind=n;fmsg=""},
 addt(){const t=val("tn");if(!t||SUB[sel.sub].includes(t))return false;(S.topics[sel.sub]=S.topics[sel.sub]||[]).push(t);SUB[sel.sub].push(t);sel.topic=t;save()},
+paste(){if(!addSet(val("pn")||"My test",$("pt").value))return},
+take(n){const m=Number(val("stime"));quiz={neg:$("sneg").checked,i:0,picks:[],over:false,end:m?Date.now()+m*60000:0,list:S.sets[n].q.map(q=>({sub:S.sets[n].n,text:q.t,ans:q.o[q.a],opts:q.o,exp:q.x}))};scrollTo(0,0)},
+dels(n){S.sets.splice(n,1);save()},
+submit(){if(!quiz.ask){quiz.ask=true;return}finish();scrollTo(0,0)},
 me(){S.name=val("name");save()},
 adde(){const n=val("en"),d=val("ed");if(!n||!d)return false;S.exams.push({n,d});save()},
 dele(n){S.exams.splice(n,1);save()},
@@ -147,7 +186,7 @@ timer(){if(timer.end)timer.end=0;else timer.end=Date.now()+timer.left*1000},
 treset(){timer={left:1500,end:0}},
 start(){const s=val("sub");const pool=shuffle(all().filter(q=>s==="All subjects"||q[0]===s)).slice(0,Number(val("num")));const m=Number(val("time"));
  quiz={neg:$("neg").checked,i:0,picks:[],over:false,end:m?Date.now()+m*60000:0,list:pool.map(q=>({sub:q[0],text:q[1],ans:q[2],opts:shuffle(q.slice(2))}))}},
-pick(n){if(!quiz.end&&quiz.picks[quiz.i]!==undefined)return false;quiz.picks[quiz.i]=n},
+pick(n){quiz.ask=false;if(!quiz.end&&quiz.picks[quiz.i]!==undefined)return false;quiz.picks[quiz.i]=n},
 next(){if(quiz.i===quiz.list.length-1)finish();else quiz.i++},
 prev(){quiz.i--},
 quit(){quiz=null},
@@ -161,7 +200,7 @@ function finish(){quiz.over=true;quiz.right=quiz.wrong=0;quiz.list.forEach((q,i)
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.tab){tab=b.dataset.tab;draw();scrollTo(0,0);return}
  if(b.dataset.a&&A[b.dataset.a](Number(b.dataset.n))!==false)draw()});
-document.addEventListener("change",e=>{const w=e.target.dataset.sel;if(w){sel[w]=e.target.value;if(w==="sub")sel.topic="";fmsg="";draw();return}if(e.target.dataset.up){addFiles(e.target.dataset.up,[...e.target.files]);return}const t=e.target.dataset.t;if(t){S.done[t]=e.target.checked;mark();const y=scrollY;draw();scrollTo(0,y)}});
+document.addEventListener("change",e=>{if(e.target.id==="pdfq"){importPdf(e.target.files[0]);return}const w=e.target.dataset.sel;if(w){sel[w]=e.target.value;if(w==="sub")sel.topic="";fmsg="";draw();return}if(e.target.dataset.up){addFiles(e.target.dataset.up,[...e.target.files]);return}const t=e.target.dataset.t;if(t){S.done[t]=e.target.checked;mark();const y=scrollY;draw();scrollTo(0,y)}});
 setInterval(()=>{if(quiz&&quiz.end&&!quiz.over){if(Date.now()>=quiz.end){finish();if(tab==="Test")draw()}else if($("qclock"))$("qclock").textContent=clock()}if(!timer.end)return;timer.left=Math.max(0,Math.round((timer.end-Date.now())/1000));
  if(!timer.left){S.mins[dkey()]=(S.mins[dkey()]||0)+25;mark();timer={left:1500,end:0};if(tab==="Home")draw();return}
  if($("clock"))$("clock").textContent=Math.floor(timer.left/60)+":"+String(timer.left%60).padStart(2,"0")},500);
